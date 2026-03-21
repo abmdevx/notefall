@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LMS Notes Fetcher</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero">
+        <p class="eyebrow">Playwright LMS Bot</p>
+        <h1>Fetch Notes For Your Subject</h1>
+        <p class="subhead">Discover subjects from your LMS, then fetch lectures with one click.</p>
+      </section>
+
+      <section class="panel controls">
+        <div class="row">
+          <button id="discoverBtn" class="btn primary">Load Subjects</button>
+          <label class="headless-toggle">
+            <input id="headlessToggle" type="checkbox" />
+            Run Headless
+          </label>
+        </div>
+        <p id="runStatus" class="status-text">Idle</p>
+        <p id="topStatus" class="top-status info">Ready. Click Load Subjects.</p>
+      </section>
+
+      <section class="panel subjects">
+        <div class="panel-head">
+          <h2>Subjects</h2>
+          <span id="subjectsCount" class="count-pill">0</span>
+        </div>
+        <div id="subjectsGrid" class="subjects-grid"></div>
+      </section>
+
+      <section class="panel env">
+        <h2>Environment Status</h2>
+        <div id="envGrid" class="env-grid"></div>
+      </section>
+
+      <section class="panel metrics">
+        <h2>Live Metrics</h2>
+        <div class="metric-grid">
+          <article><span>Subject</span><strong id="subjectValue">-</strong></article>
+          <article><span>Sections</span><strong id="sectionsValue">0</strong></article>
+          <article><span>Downloaded</span><strong id="downloadedValue">0</strong></article>
+          <article><span>Up-to-date</span><strong id="upToDateValue">0</strong></article>
+          <article><span>Skipped</span><strong id="skippedValue">0</strong></article>
+        </div>
+        <div class="subject-path-row">
+          <span id="subjectPath" class="subject-path">No folder yet</span>
+          <button id="openFolderBtn" class="btn ghost" disabled>Open Folder</button>
+        </div>
+      </section>
+
+      <section class="panel events">
+        <h2>Run Events</h2>
+        <ul id="eventsList" class="events-list"></ul>
+      </section>
+    </main>
+
+    <script type="module" src="./renderer.js"></script>
+  </body>
+</html>
