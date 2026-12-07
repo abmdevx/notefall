@@ -1,4 +1,4 @@
-import { getEnvStatus } from '../config/env-status.js';
+import { getEnvStatus, reloadEnv } from '../config/env-status.js';
 import { errorMessage } from '../utils/errors.js';
 import { importBotModule } from './lms-loader.js';
 import { jobState } from './job-state.js';
@@ -11,6 +11,7 @@ export async function startDownloadRun(options = {}) {
   const { missing } = getEnvStatus();
   if (missing.length) return { ok: false, error: `Missing required .env values: ${missing.join(', ')}` };
 
+  reloadEnv();
   jobState.setRunning(true);
   sendUiEvent({ type: 'ui-run-starting' });
 

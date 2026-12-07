@@ -15,8 +15,10 @@ export function createSubjectActions({ store, bridge, ui }) {
     }));
   }
 
-  function envBlocked() {
-    const env = store.get().env;
+  async function envBlocked() {
+    // Always re-read .env so edits made while the app is open are picked up.
+    const env = await bridge.getEnvStatus();
+    store.set({ env });
     if (env?.missing?.length) {
       const message = `Add ${env.missing.join(' and ')} to your .env file first.`;
       ui.setStatus(message, 'error');
@@ -28,7 +30,7 @@ export function createSubjectActions({ store, bridge, ui }) {
   }
 
   async function loadSubjects() {
-    if (isBusy() || envBlocked()) return;
+    if (isBusy() || await envBlocked()) return;
 
     ui.setBusy({ loading: true });
     ui.setStatus('Syncing subjects…', 'busy');
@@ -54,7 +56,7 @@ export function createSubjectActions({ store, bridge, ui }) {
   }
 
   async function scan(label, courseIndexes) {
-    if (isBusy() || envBlocked()) return;
+    if (isBusy() || await envBlocked()) return;
     if (!courseIndexes.length) {
       ui.log(`No subjects to scan for ${label}.`, 'warn');
       return;
@@ -81,7 +83,7 @@ export function createSubjectActions({ store, bridge, ui }) {
   }
 
   async function fetchLectures(courseIndex) {
-    if (isBusy() || envBlocked()) return;
+    if (isBusy() || await envBlocked()) return;
 
     const subject = store.get().subjects.find((s) => s.index === courseIndex);
     store.set({

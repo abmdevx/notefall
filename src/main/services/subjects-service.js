@@ -1,4 +1,4 @@
-import { getEnvStatus } from '../config/env-status.js';
+import { getEnvStatus, reloadEnv } from '../config/env-status.js';
 import { errorMessage } from '../utils/errors.js';
 import { withTimeout } from '../utils/with-timeout.js';
 import { importBotModule } from './lms-loader.js';
@@ -10,6 +10,7 @@ const LIST_TIMEOUT_MS = 45_000;
 const SCAN_TIMEOUT_MS = 120_000;
 
 function missingEnvError() {
+  reloadEnv();
   const { missing } = getEnvStatus();
   return missing.length ? `Missing required .env values: ${missing.join(', ')}` : null;
 }

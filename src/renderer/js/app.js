@@ -52,6 +52,9 @@ export async function startApp({ root, bridge }) {
 
   bridge.onEvent(createEventHandler({ store, actions }));
 
+  // Pick up .env edits when the user returns to the window.
+  window.addEventListener('focus', () => { actions.refreshEnv().catch(() => {}); });
+
   try {
     const env = await actions.refreshEnv();
     if (!env.missing.length) await actions.subjects.loadSubjects();

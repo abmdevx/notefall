@@ -1,20 +1,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import dotenv from 'dotenv';
 import { WORKSPACE_ROOT } from '../paths.js';
 
 const REQUIRED_KEYS = ['EMAIL', 'PASSWORD'];
 const DEFAULT_DOWNLOAD_PATH = './lms-bot/downloads';
 
-function parseEnvFile(raw) {
-  const values = {};
-  for (const line of raw.split(/\r?\n/)) {
-    const clean = line.trim();
-    if (!clean || clean.startsWith('#')) continue;
-    const idx = clean.indexOf('=');
-    if (idx < 0) continue;
-    values[clean.slice(0, idx).trim()] = clean.slice(idx + 1).trim();
+const ENV_KEYS = ['BASE_URL', 'EMAIL', 'PASSWORD', 'DOWNLOAD_PATH', 'STATE_PATH', 'SECTION_FOLDER_PREFIX', 'COURSE_INDEX'];
+
+function readEnvFile() {
+  const envPath = path.join(WORKSPACE_ROOT, '.env');
+  if (!fs.existsSync(envPath)) return {};
+  // Same parser the bot uses, so quotes and comments behave identically.
+  return dotenv.parse(fs.readFileSync(envPath));
+}
+
+/**
+ * Re-applies .env to process.env, overriding stale values and clearing keys
+ * that were removed. Call before every job so edits apply without a restart.
+ */
+export function reloadEnv() {
+  const values = readEnvFile();
+  for (const key of ENV_KEYS) {
+    if (typeof values[key] === 'string' && values[key].trim() !== '') process.env[key] = values[key];
+    else delete process.env[key];
   }
-  return values;
 }
 
 /**
@@ -24,7 +34,7 @@ function parseEnvFile(raw) {
 export function getEnvStatus() {
   const envPath = path.join(WORKSPACE_ROOT, '.env');
   const exists = fs.existsSync(envPath);
-  const values = exists ? parseEnvFile(fs.readFileSync(envPath, 'utf-8')) : {};
+  const values = readEnvFile();
   const missing = REQUIRED_KEYS.filter((key) => !String(values[key] || '').trim());
 
   return {

@@ -10,22 +10,27 @@ function readEnv(name, fallback = '') {
   return fallback;
 }
 
-const BASE_URL = readEnv('BASE_URL', 'https://tufportal.com/login');
-const EMAIL = readEnv('EMAIL');
-const PASSWORD = readEnv('PASSWORD');
-
-if (!EMAIL || !PASSWORD) {
-  throw new Error('Missing EMAIL or PASSWORD in .env');
+function requireEnv(name) {
+  const value = readEnv(name);
+  if (!value) {
+    throw new Error(`Missing ${name} in .env`);
+  }
+  return value;
 }
 
+/**
+ * CONFIG is read live: every property looks at process.env at access time,
+ * so edits to .env (re-applied by the Electron app before each job) take
+ * effect without restarting. Nothing is cached at import time.
+ */
 export const CONFIG = {
-  BASE_URL,
-  EMAIL,
-  PASSWORD,
+  get BASE_URL() { return readEnv('BASE_URL', 'https://tufportal.com/login'); },
+  get EMAIL() { return requireEnv('EMAIL'); },
+  get PASSWORD() { return requireEnv('PASSWORD'); },
 
-  DOWNLOAD_PATH: readEnv('DOWNLOAD_PATH', './lms-bot/downloads'),
-  STATE_PATH: readEnv('STATE_PATH', './lms-bot/download-state.json'),
-  SECTION_FOLDER_PREFIX: readEnv('SECTION_FOLDER_PREFIX', 'section'),
+  get DOWNLOAD_PATH() { return readEnv('DOWNLOAD_PATH', './lms-bot/downloads'); },
+  get STATE_PATH() { return readEnv('STATE_PATH', './lms-bot/download-state.json'); },
+  get SECTION_FOLDER_PREFIX() { return readEnv('SECTION_FOLDER_PREFIX', 'section'); },
 
-  COURSE_INDEX: Number.parseInt(readEnv('COURSE_INDEX', '4'), 10),
+  get COURSE_INDEX() { return Number.parseInt(readEnv('COURSE_INDEX', '4'), 10); },
 };
