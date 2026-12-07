@@ -1,4 +1,4 @@
-.sidebar { display: flex; flex-direction: column; gap: 28px; padding: 22px 14px 16px; background: var(--bg-elevated); border-right: 1px solid var(--border-soft); }
+.sidebar { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 28px; padding: 22px 14px 16px; background: var(--bg-elevated); border-right: 1px solid var(--border-soft); }
 
 .brand { display: flex; align-items: center; gap: 11px; padding: 2px 10px; }
 .brand__mark { width: 34px; height: 34px; border-radius: 9px; }
