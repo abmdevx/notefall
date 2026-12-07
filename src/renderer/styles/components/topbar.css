@@ -1,0 +1,4 @@
+.topbar { display: flex; align-items: center; gap: 16px; padding: 22px 40px 18px; border-bottom: 1px solid var(--border-soft); }
+.topbar__title { font-family: var(--font-serif); font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.topbar__sub { margin-top: 4px; color: var(--text-muted); font-size: 13.5px; }
+.topbar__actions { margin-left: auto; display: flex; align-items: center; gap: 14px; }

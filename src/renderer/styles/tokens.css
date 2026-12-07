@@ -1,0 +1,72 @@
+/* Design tokens. Light is the default; dark applies via [data-theme="dark"]. */
+:root {
+  color-scheme: light;
+
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --font-serif: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, "SF Mono", Consolas, monospace;
+
+  --bg: #f5f6f2;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f0f2ec;
+  --surface-hover: #e8ebe3;
+  --border: #dbe0d6;
+  --border-soft: #e8ebe3;
+
+  --text: #12241b;
+  --text-muted: #55655c;
+  --text-faint: #85938a;
+
+  --primary: #0f4d38;
+  --primary-hover: #0a3d2c;
+  --on-primary: #ffffff;
+  --primary-soft: #e3eee7;
+  --primary-text: #0f4d38;
+
+  --success: #1b7a52;
+  --warning: #9a6200;
+  --warning-soft: #f7eed9;
+  --danger: #b3261e;
+  --danger-soft: #f9e6e4;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(18, 36, 27, 0.05);
+  --shadow-md: 0 10px 30px rgba(18, 36, 27, 0.12);
+
+  --sidebar-width: 244px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #09110d;
+  --bg-elevated: #0d1812;
+  --surface: #111d17;
+  --surface-2: #16251c;
+  --surface-hover: #1c2f24;
+  --border: #243a2d;
+  --border-soft: #1b2d23;
+
+  --text: #e8efe9;
+  --text-muted: #9bb0a3;
+  --text-faint: #68806f;
+
+  --primary: #62d2a2;
+  --primary-hover: #82e0b6;
+  --on-primary: #052016;
+  --primary-soft: rgba(98, 210, 162, 0.12);
+  --primary-text: #7fddb2;
+
+  --success: #62d2a2;
+  --warning: #e6b450;
+  --warning-soft: rgba(230, 180, 80, 0.12);
+  --danger: #f0877e;
+  --danger-soft: rgba(240, 135, 126, 0.12);
+
+  --shadow-sm: none;
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.5);
+}

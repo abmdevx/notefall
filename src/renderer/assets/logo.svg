@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Notefall logo">
+  <rect width="512" height="512" rx="112" fill="#0f4d38"/>
+  <!-- scaffold rails + rungs (from the university tower) -->
+  <g stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity=".55">
+    <path d="M184 112v146M328 112v146"/>
+    <path d="M184 150h22M184 190h22M184 230h22M306 150h22M306 190h22M306 230h22"/>
+  </g>
+  <!-- dome + finial -->
+  <path d="M256 58v16" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+  <path d="M206 170v-38a50 50 0 0 1 100 0v38z" fill="#fff"/>
+  <!-- tower face with download mark (replaces the clock) -->
+  <rect x="206" y="170" width="100" height="96" fill="#a9dcc2"/>
+  <circle cx="256" cy="218" r="30" fill="none" stroke="#0f4d38" stroke-width="7"/>
+  <path d="M256 201v26M244 217l12 12 12-12" fill="none" stroke="#0f4d38" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- roof + band -->
+  <path d="M192 270l64-26 64 26z" fill="#e6f4ec"/>
+  <rect x="182" y="270" width="148" height="22" rx="3" fill="#fff"/>
+  <!-- body, two-tone -->
+  <path d="M206 292h50v92h-50z" fill="#fff"/>
+  <path d="M256 292h50v92h-50z" fill="#a9dcc2"/>
+  <!-- pencil tip -->
+  <path d="M206 384h100l-50 84z" fill="#e6f4ec"/><path d="M256 384h50l-50 84z" fill="#c9e8d8"/>
+  <path d="M242 444h28l-14 24z" fill="#06231a"/>
+  <!-- notes falling -->
+  <g fill="#fff">
+    <rect x="118" y="344" width="34" height="42" rx="5" transform="rotate(-14 135 365)" opacity=".9"/>
+    <rect x="364" y="372" width="30" height="38" rx="5" transform="rotate(12 379 391)" opacity=".7"/>
+    <rect x="392" y="300" width="22" height="28" rx="4" transform="rotate(-8 403 314)" opacity=".4"/>
+  </g>
+</svg>

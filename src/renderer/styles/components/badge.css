@@ -1,0 +1,7 @@
+.badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--text-muted); }
+.badge .icon { font-size: 13px; }
+.badge--success { background: var(--primary-soft); color: var(--primary-text); }
+.badge--warning { background: var(--warning-soft); color: var(--warning); }
+.badge--danger { background: var(--danger-soft); color: var(--danger); }
+.badge--info { background: var(--primary-soft); color: var(--primary-text); }
+.badge--busy .icon { animation: spin 0.9s linear infinite; }

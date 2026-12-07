@@ -1,15 +1,21 @@
 {
-  "name": "playwright-project",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "notefall",
+  "version": "2.0.0",
+  "description": "Notefall: sign in to your LMS and get every new lecture filed into tidy section and week folders.",
+  "main": "src/main/index.js",
   "scripts": {
-    "bot": "node ./lms-bot/downloader.js",
-    "ui": "electron ./ui/main.js"
+    "start": "electron .",
+    "ui": "electron .",
+    "bot": "node ./lms-bot/downloader.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "lms",
+    "automation",
+    "playwright",
+    "electron",
+    "lecture-notes"
+  ],
+  "license": "MIT",
   "type": "module",
   "devDependencies": {
     "@playwright/test": "^1.58.2",
@@ -19,5 +25,6 @@
   "dependencies": {
     "dotenv": "^17.3.1",
     "file-type": "^21.3.3"
-  }
+  },
+  "productName": "Notefall"
 }

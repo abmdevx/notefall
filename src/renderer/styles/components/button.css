@@ -1,0 +1,16 @@
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px; white-space: nowrap; transition: background 120ms, border-color 120ms, color 120ms; }
+.btn .icon { font-size: 15px; }
+.btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--text-faint); }
+.btn:disabled { opacity: 0.45; }
+
+.btn--primary { border-color: transparent; background: var(--primary); color: var(--on-primary); }
+.btn--primary:hover:not(:disabled) { background: var(--primary-hover); border-color: transparent; }
+
+.btn--ghost { border-color: transparent; background: transparent; color: var(--text-muted); }
+.btn--ghost:hover:not(:disabled) { background: var(--surface-2); border-color: transparent; color: var(--text); }
+
+.btn--sm { height: 30px; padding: 0 11px; font-size: 12.5px; }
+.btn--icon { width: 34px; padding: 0; }
+.btn--block { width: 100%; }
+.btn.is-loading .icon { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
