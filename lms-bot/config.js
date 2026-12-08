@@ -30,7 +30,9 @@ export const CONFIG = {
 
   get DOWNLOAD_PATH() { return readEnv('DOWNLOAD_PATH', './lms-bot/downloads'); },
   get STATE_PATH() { return readEnv('STATE_PATH', './lms-bot/download-state.json'); },
-  get SECTION_FOLDER_PREFIX() { return readEnv('SECTION_FOLDER_PREFIX', 'section'); },
+
+  // Lectures the LMS dates in the future are held back unless this is on.
+  get INCLUDE_FUTURE_LECTURES() { return /^(1|true|yes|on)$/i.test(readEnv('INCLUDE_FUTURE_LECTURES')); },
 
   get COURSE_INDEX() { return Number.parseInt(readEnv('COURSE_INDEX', '4'), 10); },
 };

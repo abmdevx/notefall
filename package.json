@@ -1,12 +1,13 @@
 {
   "name": "notefall",
   "version": "2.0.0",
-  "description": "Notefall: sign in to your LMS and get every new lecture filed into tidy section and week folders.",
+  "description": "Notefall: sign in to your LMS and get every new lecture filed into tidy week folders.",
   "main": "src/main/index.js",
   "scripts": {
     "start": "electron .",
     "ui": "electron .",
-    "bot": "node ./lms-bot/downloader.js"
+    "bot": "node ./lms-bot/downloader.js",
+    "test": "node --test tests/planner.test.js"
   },
   "keywords": [
     "lms",

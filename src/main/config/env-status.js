@@ -6,7 +6,7 @@ import { WORKSPACE_ROOT } from '../paths.js';
 const REQUIRED_KEYS = ['EMAIL', 'PASSWORD'];
 const DEFAULT_DOWNLOAD_PATH = './lms-bot/downloads';
 
-const ENV_KEYS = ['BASE_URL', 'EMAIL', 'PASSWORD', 'DOWNLOAD_PATH', 'STATE_PATH', 'SECTION_FOLDER_PREFIX', 'COURSE_INDEX'];
+const ENV_KEYS = ['BASE_URL', 'EMAIL', 'PASSWORD', 'DOWNLOAD_PATH', 'STATE_PATH', 'INCLUDE_FUTURE_LECTURES', 'COURSE_INDEX'];
 
 function readEnvFile() {
   const envPath = path.join(WORKSPACE_ROOT, '.env');
@@ -45,7 +45,7 @@ export function getEnvStatus() {
       BASE_URL: values.BASE_URL || '',
       DOWNLOAD_PATH: values.DOWNLOAD_PATH || DEFAULT_DOWNLOAD_PATH,
       COURSE_INDEX: values.COURSE_INDEX || '4',
-      SECTION_FOLDER_PREFIX: values.SECTION_FOLDER_PREFIX || 'section',
+      INCLUDE_FUTURE_LECTURES: /^(1|true|yes|on)$/i.test(values.INCLUDE_FUTURE_LECTURES || ''),
       EMAIL_SET: Boolean(values.EMAIL),
       PASSWORD_SET: Boolean(values.PASSWORD),
     },

@@ -21,7 +21,7 @@ export function ActivityView({ actions }) {
   const sub = h('p', { class: 'run-hero__sub' });
   const badgeSlot = h('span');
   const progress = Progress();
-  const metrics = { sections: Metric('Sections'), downloaded: Metric('Downloaded'), upToDate: Metric('Up to date'), skipped: Metric('Skipped') };
+  const metrics = { sections: Metric('Table pages'), downloaded: Metric('Downloaded'), upToDate: Metric('Up to date'), skipped: Metric('Skipped') };
   const pathText = h('span');
   const openSlot = h('span');
   const pathRow = h('div', { class: 'run-hero__path' }, pathText, openSlot);

@@ -1,0 +1,98 @@
+// Every row of the "Software Project Management" lecture table, transcribed
+// from the LMS screenshots: [week, SR#, date, file name].
+export const LMS_ROWS = [
+  [1, 1, '2026-09-01', '1788259255-Chapter-1 Introduction to Software Project Management (1).pptx'],
+  [1, 2, '2026-09-01', '1788263012-LAB 1.docx'],
+  [1, 3, '2026-09-02', '1788756183-Chapter-1 Introduction to Software Project Management.pptx'],
+  [2, 4, '2027-09-09', '1788869911-Chapter-2 Project Evalutation and Program Management.pptx'], // date typo in LMS
+  [2, 5, '2026-09-10', '1788869967-Chapter-2 Project Evalutation and Program Management.pptx'],
+  [2, 6, '2026-09-08', '1789445066-docx.docx'],
+  [3, 7, '2026-09-15', '1789453073-Chapter-2 Project Evalutation and Program Management.pptx'],
+  [3, 8, '2026-09-16', '1789971541-Quiz 1.docx'],
+  [3, 12, '2026-09-16', '1789972403-Lab 3.docx'],
+  [4, 9, '2026-09-22', '1789971590-Chapter-2 week 4.pptx'],
+  [4, 10, '2026-09-23', '1789971631-Chapter-2 week 4.pptx'],
+  [4, 11, '2026-09-22', '1790070259-Lab 4.docx'],
+  [5, 13, '2026-09-29', '1790681140-Lab 5.docx'],
+  [5, 14, '2026-10-26', '1790856221-Chapter-2 WEEK 5.pptx'],
+  [5, 15, '2026-10-28', '1790856270-Chapter-2 WEEK 5.pptx'],
+  [6, 16, '2026-10-06', '1791794119-Lab 6.docx'],
+  [6, 18, '2026-10-06', '1791794308-Chapter-2 Project Evalutation and Program Management (1).pptx'],
+  [6, 19, '2026-10-14', '1791794434-Quiz_Decision_Tree.docx'],
+  [7, 17, '2026-10-13', '1791794199-Lab 7.docx'],
+  [7, 20, '2026-10-13', '1791794833-Chapter-3 An overview of Project Planning.pptx'],
+  [7, 21, '2026-10-14', '1791794970-Chapter-3 An overview of Project Planning.pptx'],
+  [8, 22, '2026-10-20', '1792042824-Chapter-1 Introduction to Software Project Management.pptx'],
+  [8, 23, '2026-10-20', '1792042880-Chapter-1 Introduction to Software Project Management.pptx'],
+  [9, 24, '2026-10-27', '1794473961-_Monitroing and control.pptx'],
+  [9, 25, '2026-10-28', '1794474112-_Monitroing and control.pptx'],
+  [9, 28, '2026-10-27', '1794810189-Lab 8.docx'], // page 2 of the table, still week 9
+  [10, 26, '2026-11-03', '1794474170-_Monitroing and control.pptx'],
+  [10, 27, '2026-11-04', '1794474218-_Monitroing and control.pptx'],
+  [10, 29, '2026-11-10', '1794810238-Lab till 8.docx'],
+  [11, 30, '2026-11-17', '1794812129-Lab 9.docx'],
+  [11, 32, '2026-11-17', '1794812234-Managing People.pptx'],
+  [11, 33, '2026-11-18', '1794812370-Managing People.pptx'],
+  [12, 31, '2026-11-24', '1794811905-Lab 10.docx'],
+  [12, 34, '2026-11-24', '1795668010-Chapter-5 Activity Planning.pptx'],
+  [12, 35, '2026-11-25', '1795668083-Chapter-5 Activity Planning.pptx'],
+  [13, 36, '2026-12-01', '1795668136-Chapter-5 Activity Planning.pptx'],
+  [13, 37, '2026-12-02', '1795668528-Chapter-6 Risk Management.pptx'],
+  [13, 43, '2026-12-01', '1796271790-Lab 11.docx'],
+  [14, 38, '2026-12-08', '1795668604-Chapter-6 Risk Management.pptx'],
+  [14, 39, '2026-11-11', '1795668631-Chapter-7 Resources Allocation.pptx'],
+  [14, 44, '2026-12-08', '1796271896-Lab 12.docx'],
+  [15, 40, '2026-11-17', '1795668665-Chapter-8 Monitoring and Control.pptx'],
+  [15, 42, '2026-12-16', '1795668827-Chapter-8 Monitoring and Control.pptx'],
+  [16, 41, '2026-11-24', '1795668712-Chapter-9 Project Closure.pptx'],
+  [16, 46, '2026-12-22', '1796272184-Lab 15.docx'],
+];
+
+/** Build a lecture object shaped like the scraper's output. */
+export function toLecture([week, sr, date, fileName], index) {
+  const ext = fileName.split('.').pop();
+  const token = fileName.replace(/\.[^.]+$/, '');
+  return {
+    index,
+    title: fileName,
+    uid: `sr-${sr}`,
+    href: `https://tufportal.com/downloadlessons/${encodeURIComponent(token)}/${ext}`,
+    rawText: `${sr} ${date} description 1 ${fileName} ${ext}`,
+    weekNumber: week,
+    publishedAt: new Date(`${date}T00:00:00`).toISOString(),
+  };
+}
+
+/** Files already in the user's downloads, in the old (wrong) layout. */
+export const EXISTING_FILES = [
+  'section1/week-1/1788259255-Chapter-1 Introduction to Software Project Management (1).pptx',
+  'section1/week-1/1788263012-LAB 1.docx',
+  'section1/week-1/1788756183-Chapter-1 Introduction to Software Project Management.pptx',
+  'section1/week-2/1789445066-docx.docx',
+  'section1/week-3/1789453073-Chapter-2 Project Evalutation and Program Management.pptx',
+  'section1/week-3/1789971541-Quiz 1.docx',
+  'section1/week-3/1789972403-Lab 3.docx',
+  'section1/week-4/1789971631-Chapter-2 week 4.pptx',
+  'section1/week-4/1790070259-Lab 4.docx',
+  'section1/week-5/1790681140-Lab 5.docx',
+  'section1/week-5/1790856270-Chapter-2 WEEK 5.pptx',
+  'section1/week-6/1791794119-Lab 6.docx',
+  'section1/week-6/1791794308-Chapter-2 Project Evalutation and Program Management (1).pptx',
+  'section1/week-6/1791794434-Quiz_Decision_Tree.docx',
+  'section1/week-7/1791794199-Lab 7.docx',
+  'section1/week-7/1791794970-Chapter-3 An overview of Project Planning.pptx',
+  'section1/week-8/1792042824-Chapter-1 Introduction to Software Project Management.pptx',
+  'section1/week-9/1794474112-_Monitroing and control.pptx',
+  'section2/week-10/1794474218-_Monitroing and control.pptx',
+  'section2/week-10/1794810238-Lab till 8.docx',
+  'section2/week-10/1794811905-Lab 10.docx',
+  'section2/week-11/1794812370-Managing People.pptx',
+  'section2/week-11/1796271790-Lab 11.docx',
+  'section2/week-12/1795668083-Chapter-5 Activity Planning.pptx',
+  'section2/week-13/1795668136-Chapter-5 Activity Planning.pptx',
+  'section2/week-13/1795668528-Chapter-6 Risk Management.pptx',
+  'section2/week-14/1795668631-Chapter-7 Resources Allocation.pptx',
+  'section2/week-16/1795668712-Chapter-9 Project Closure.pptx',
+  'section2/week-8/1794810189-Lab 8.docx',
+  'section2/week-9/1794812129-Lab 9.docx',
+];

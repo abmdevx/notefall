@@ -5,13 +5,14 @@
 <h1 align="center">Notefall</h1>
 <p align="center"><em>Lecture notes, delivered.</em></p>
 
-Notefall signs in to your university LMS (built for [The University of Faisalabad](https://tufportal.com)), finds the lectures you are missing and files them into `subject/section/week` folders. It ships with a desktop app so you never need the terminal.
+Notefall signs in to your university LMS (built for [The University of Faisalabad](https://tufportal.com)), finds the lectures you are missing and files them into `subject/week-NN` folders. It ships with a desktop app so you never need the terminal.
 
 ## Features
 
 - **Library view**: subjects grouped by semester, with search, filters and live status badges (new to fetch, up to date, not scanned).
 - **Scan without downloading**: check one subject or a whole semester first.
-- **Duplicate-safe**: `download-state.json` remembers what you already have.
+- **Duplicate-safe**: every LMS file is tracked by its numeric file ID, so same-named files are never confused and nothing is downloaded twice.
+- **Correct weeks**: files are filed by the table's "Week No" header across all table pages, as `week-01` ... `week-16`. Files from older runs are moved into place automatically.
 - **Activity view**: live progress, counters, an event log and a one-click "Open folder".
 - **Dark and light themes**, toast notifications, accessible controls.
 - **Safer by design**: sandboxed renderer, strict CSP, no `innerHTML` for LMS data, folder-opening restricted to your downloads directory.
@@ -24,6 +25,7 @@ npx playwright install chromium
 cp .env.example .env     # then fill in EMAIL and PASSWORD
 npm start                # desktop app
 npm run bot              # CLI only
+npm test                 # unit tests for week/file planning
 ```
 
 ## Project structure
@@ -67,7 +69,7 @@ notefall/
 | `EMAIL` / `PASSWORD` | required | Portal credentials (stay local) |
 | `DOWNLOAD_PATH` | `./lms-bot/downloads` | Where files are saved |
 | `STATE_PATH` | `./lms-bot/download-state.json` | Download tracking file |
-| `SECTION_FOLDER_PREFIX` | `section` | Section folder prefix |
+| `INCLUDE_FUTURE_LECTURES` | `false` | Also fetch lectures the LMS dates in the future |
 | `COURSE_INDEX` | `4` | Default course for the CLI |
 
 ## Notes

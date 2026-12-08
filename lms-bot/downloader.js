@@ -8,6 +8,8 @@ dotenv.config();
 
 import { CONFIG } from './config.js';
 import { SELECTORS } from './selectors.js';
+import { getLectureFileKey, planLectures, resolveWeek, weekFolderName } from './lecture-planner.js';
+import { adoptExistingFiles, indexFilesById, placeInWeekFolder, pruneEmptyDirs } from './library.js';
 
 import {
   login,
@@ -22,6 +24,8 @@ import {
   saveDownload,
   downloadDirectFile
 } from './utils.js';
+
+const STATE_VERSION = 'v8';
 
 function loadState(statePath) {
   if (!fs.existsSync(statePath)) {
@@ -49,206 +53,30 @@ function saveState(statePath, state) {
   fs.writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf-8');
 }
 
-function normalizeKeyPart(value) {
-  return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** State key = course + the LMS file ID. Independent of page, week or date. */
+function buildLectureKey(courseIndex, fileKey) {
+  return `${STATE_VERSION}|${courseIndex}|${fileKey}`;
 }
 
-function buildLectureKey(courseIndex, sectionNumber, lectureTitle) {
-  const sectionPart = sectionNumber == null ? 'default' : sectionNumber;
-  return `v7|${courseIndex}|${sectionPart}|${normalizeKeyPart(lectureTitle)}`;
+function loadDownloadedSet(statePath) {
+  const state = loadState(statePath);
+  // Older keys (v7) depended on page/date and could not be trusted; files on disk are
+  // re-recognised by their LMS ID instead, so nothing is downloaded twice.
+  state.downloadedLectureKeys = state.downloadedLectureKeys.filter((key) => key.startsWith(`${STATE_VERSION}|`));
+  return { state, downloadedSet: new Set(state.downloadedLectureKeys) };
 }
 
-function toDateKey(dateIso) {
-  if (!dateIso) {
-    return 'no-date';
-  }
-
-  const d = new Date(dateIso);
-  if (Number.isNaN(d.getTime())) {
-    return 'invalid-date';
-  }
-
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+function resolvePath(value) {
+  return path.isAbsolute(value) ? value : path.resolve(process.cwd(), value);
 }
 
-function detectWeekNumberFromLecture(lecture, fallbackWeek = null) {
-  const raw = String(lecture?.rawText || lecture?.title || '');
-  const href = String(lecture?.href || '');
-  const decodedRaw = (() => {
-    try {
-      return decodeURIComponent(raw);
-    } catch {
-      return raw;
-    }
-  })();
-  const decodedHref = (() => {
-    try {
-      return decodeURIComponent(href);
-    } catch {
-      return href;
-    }
-  })();
-
-  // For lab files, lab number usually maps to week number in this LMS.
-  const labWeek = decodedRaw.match(/\blab\s*(\d{1,2})\b/i) || decodedHref.match(/\blab\s*(\d{1,2})\b/i);
-  if (labWeek) {
-    return Number.parseInt(labWeek[1], 10);
+function appendErrorLog(subjectDir, lectureTitle, reason) {
+  if (!fs.existsSync(subjectDir)) {
+    fs.mkdirSync(subjectDir, { recursive: true });
   }
 
-  if (Number.isInteger(lecture?.weekNumber) && lecture.weekNumber > 0) {
-    return lecture.weekNumber;
-  }
-
-  const explicitWeek = raw.match(/week\s*no\s*:?\s*(\d+)/i) || raw.match(/week\s*(\d+)/i);
-  if (explicitWeek) {
-    return Number.parseInt(explicitWeek[1], 10);
-  }
-
-  return fallbackWeek;
-}
-
-function normalizeLectureIdentity(value) {
-  return String(value || '')
-    .toLowerCase()
-    .replace(/%20/g, ' ')
-    .replace(/\b\d{8,}-/g, '')
-    .replace(/\.(pdf|pptx|ppt|docx|doc|xlsx|zip)\b/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function getLectureIdentity(lecture) {
-  const href = String(lecture?.href || '');
-  let fromHref = href;
-  try {
-    fromHref = decodeURIComponent(href);
-  } catch {
-    // Keep raw href.
-  }
-
-  const fileTokenMatch = fromHref.match(/downloadlessons\w*\/(.+?)\/(pdf|pptx|ppt|docx|doc|xlsx|zip)\b/i);
-  const fileToken = fileTokenMatch ? fileTokenMatch[1] : fromHref;
-  const normalizedFileToken = normalizeLectureIdentity(fileToken);
-  if (normalizedFileToken) {
-    return normalizedFileToken;
-  }
-
-  return normalizeLectureIdentity(lecture?.title || lecture?.rawText || lecture?.uid || '');
-}
-
-function dedupeLecturesByIdentity(lectures) {
-  const bestByIdentity = new Map();
-
-  for (const lecture of lectures) {
-    const identity = getLectureIdentity(lecture);
-    const key = identity || `idx-${lecture.index}`;
-    const existing = bestByIdentity.get(key);
-
-    if (!existing) {
-      bestByIdentity.set(key, lecture);
-      continue;
-    }
-
-    const currentDate = lecture.publishedAt ? new Date(lecture.publishedAt).getTime() : 0;
-    const existingDate = existing.publishedAt ? new Date(existing.publishedAt).getTime() : 0;
-    if (currentDate > existingDate) {
-      bestByIdentity.set(key, lecture);
-      continue;
-    }
-
-    if (currentDate === existingDate && lecture.index < existing.index) {
-      bestByIdentity.set(key, lecture);
-    }
-  }
-
-  return Array.from(bestByIdentity.values()).sort((a, b) => a.index - b.index);
-}
-
-function buildStableLectureToken(sectionOrdinal, lecture) {
-  const identity = getLectureIdentity(lecture) || lecture.uid || lecture.title || `idx-${lecture.index}`;
-  return [
-    identity,
-    `section-${sectionOrdinal}`,
-    toDateKey(lecture.publishedAt),
-  ].join('|');
-}
-
-function groupLecturesByLocalWeek(lectures) {
-  const grouped = new Map();
-  for (const lecture of lectures) {
-    const localWeek = detectWeekNumberFromLecture(lecture, 1) || 1;
-    if (!grouped.has(localWeek)) {
-      grouped.set(localWeek, []);
-    }
-    grouped.get(localWeek).push(lecture);
-  }
-
-  return Array.from(grouped.entries()).sort((a, b) => a[0] - b[0]);
-}
-
-function ensureUniquePath(targetPath) {
-  if (!fs.existsSync(targetPath)) {
-    return targetPath;
-  }
-
-  const ext = path.extname(targetPath);
-  const name = path.basename(targetPath, ext);
-  const dir = path.dirname(targetPath);
-
-  let counter = 1;
-  while (true) {
-    const candidate = path.join(dir, `${name}-${counter}${ext}`);
-    if (!fs.existsSync(candidate)) {
-      return candidate;
-    }
-    counter += 1;
-  }
-}
-
-function moveToWeekFolder(downloadedFilePath, baseDir, sectionPrefix, sectionIndex, weekNumber) {
-  if (!downloadedFilePath || !fs.existsSync(downloadedFilePath)) {
-    return downloadedFilePath;
-  }
-
-  const safeSectionNumber = sectionIndex == null ? 1 : sectionIndex;
-  const safeWeekNumber = weekNumber == null ? 1 : weekNumber;
-  const sectionDir = path.join(baseDir, `${sectionPrefix || 'section'}${safeSectionNumber}`);
-  const weekLabel = `week-${safeWeekNumber}`;
-  const weekDir = path.join(sectionDir, weekLabel);
-  if (!fs.existsSync(weekDir)) {
-    fs.mkdirSync(weekDir, { recursive: true });
-  }
-
-  const fileName = path.basename(downloadedFilePath);
-  const finalPath = path.join(weekDir, fileName);
-  if (fs.existsSync(finalPath)) {
-    fs.unlinkSync(downloadedFilePath);
-    return finalPath;
-  }
-
-  const destinationPath = ensureUniquePath(finalPath);
-  fs.renameSync(downloadedFilePath, destinationPath);
-  return destinationPath;
-}
-
-function getSectionDir(baseDir, sectionPrefix, sectionIndex) {
-  const safeSectionNumber = sectionIndex == null ? 1 : sectionIndex;
-  return path.join(baseDir, `${sectionPrefix || 'section'}${safeSectionNumber}`);
-}
-
-function appendSectionErrorLog(baseDir, sectionPrefix, sectionIndex, lectureTitle, reason) {
-  const sectionDir = getSectionDir(baseDir, sectionPrefix, sectionIndex);
-  if (!fs.existsSync(sectionDir)) {
-    fs.mkdirSync(sectionDir, { recursive: true });
-  }
-
-  const logPath = path.join(sectionDir, 'download-errors.txt');
   const line = `[${new Date().toISOString()}] ${lectureTitle} -> ${reason}\n`;
-  fs.appendFileSync(logPath, line, 'utf-8');
+  fs.appendFileSync(path.join(subjectDir, 'download-errors.txt'), line, 'utf-8');
 }
 
 function sanitizeFolderName(name, fallback = 'subject') {
@@ -265,6 +93,36 @@ function sanitizeFolderName(name, fallback = 'subject') {
     .trim();
 
   return cleaned || fallback;
+}
+
+/**
+ * Reads the lecture table from EVERY page. The table is paginated (25 rows per page)
+ * and one week can continue onto the next page, so weeks must be built from all pages
+ * together. Each lecture remembers its page so it can be downloaded from there.
+ */
+async function collectLecturesFromAllPages(page, selectors, sectionPlan) {
+  const lectures = [];
+  let currentPageIdx = -1;
+
+  for (let pageIdx = 0; pageIdx < sectionPlan.length; pageIdx += 1) {
+    const entry = sectionPlan[pageIdx];
+    if (entry.source !== 'single') {
+      await selectSection(page, selectors, entry);
+    }
+    currentPageIdx = pageIdx;
+
+    let pageLectures = await getLecturesInCurrentSection(page, selectors);
+    if (!pageLectures.length) {
+      await page.waitForTimeout(2500);
+      pageLectures = await getLecturesInCurrentSection(page, selectors);
+    }
+
+    for (const lecture of pageLectures) {
+      lectures.push({ ...lecture, pageIdx });
+    }
+  }
+
+  return { lectures, currentPageIdx };
 }
 
 export async function runDownloader(options = {}) {
@@ -287,12 +145,9 @@ export async function runDownloader(options = {}) {
     }
   };
 
-  const downloadDir = path.isAbsolute(config.DOWNLOAD_PATH)
-    ? config.DOWNLOAD_PATH
-    : path.resolve(process.cwd(), config.DOWNLOAD_PATH);
-  const statePath = path.isAbsolute(config.STATE_PATH)
-    ? config.STATE_PATH
-    : path.resolve(process.cwd(), config.STATE_PATH);
+  const downloadDir = resolvePath(config.DOWNLOAD_PATH);
+  const statePath = resolvePath(config.STATE_PATH);
+  const includeFuture = Boolean(config.INCLUDE_FUTURE_LECTURES);
 
   emit('run-started', { downloadDir, statePath, courseIndex: runtimeCourseIndex });
 
@@ -309,6 +164,7 @@ export async function runDownloader(options = {}) {
     totalDownloaded: 0,
     totalUpToDate: 0,
     totalNotYetAvailable: 0,
+    totalMoved: 0,
     sectionsFound: 0,
     error: null,
   };
@@ -336,203 +192,145 @@ export async function runDownloader(options = {}) {
     const sections = await getSectionNumbers(page, selectors);
     const sectionPlan = sections.length ? sections : [{ number: 1, source: 'single' }];
     summary.sectionsFound = sectionPlan.length;
-    console.log(`ℹ️ Sections found: ${sectionPlan.length}`);
+    console.log(`ℹ️ Table pages found: ${sectionPlan.length}`);
     emit('sections-detected', { count: sectionPlan.length });
 
-    const state = loadState(statePath);
-    state.downloadedLectureKeys = state.downloadedLectureKeys.filter((key) => key.startsWith('v7|'));
-    const downloadedSet = new Set(state.downloadedLectureKeys);
+    const { lectures: allLectures, currentPageIdx } = await collectLecturesFromAllPages(page, selectors, sectionPlan);
+    if (!allLectures.length) {
+      console.log('ℹ️ No lectures visible for this subject.');
+      emit('run-finished', { ...summary });
+      return summary;
+    }
 
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
+    const { state, downloadedSet } = loadDownloadedSet(statePath);
+    const rememberKey = (fileKey) => {
+      downloadedSet.add(buildLectureKey(runtimeCourseIndex, fileKey));
+      state.downloadedLectureKeys = Array.from(downloadedSet);
+    };
+
+    // Files from earlier runs: recognise them by LMS ID and move them to the right week.
+    const { moves, presentKeys } = adoptExistingFiles(subjectDownloadDir, allLectures);
+    for (const fileKey of presentKeys) rememberKey(fileKey);
+    for (const move of moves) {
+      console.log(`ℹ️ Moved ${path.basename(move.to)} -> ${weekFolderName(move.week)}`);
+      emit('lecture-moved', { lectureTitle: move.title, week: move.week, from: move.from, to: move.to });
+    }
+    if (moves.length) {
+      pruneEmptyDirs(subjectDownloadDir);
+      summary.totalMoved = moves.length;
+    }
+    saveState(statePath, state);
+
+    const plan = planLectures(allLectures, {
+      includeFuture,
+      isDownloaded: (fileKey) => downloadedSet.has(buildLectureKey(runtimeCourseIndex, fileKey)),
+    });
+
+    summary.totalUpToDate = plan.totals.upToDate;
+    summary.totalNotYetAvailable = plan.totals.scheduled;
+
+    for (const weekPlan of plan.weeks) {
+      emit('week-queued', {
+        week: weekPlan.week,
+        pendingCount: weekPlan.pending.length,
+        upToDateCount: weekPlan.upToDate.length,
+        notYetAvailableCount: weekPlan.scheduled.length,
+      });
+      console.log(
+        `ℹ️ ${weekFolderName(weekPlan.week)}: new=${weekPlan.pending.length}, have=${weekPlan.upToDate.length}, scheduled=${weekPlan.scheduled.length}`
+      );
+    }
+
+    const scheduled = plan.weeks.flatMap((w) => w.scheduled.map((l) => ({
+      week: w.week,
+      title: l.title,
+      date: l.publishedAt ? l.publishedAt.slice(0, 10) : '',
+    })));
+    if (scheduled.length) {
+      emit('lectures-scheduled', { items: scheduled });
+    }
+
+    // Files are fetched straight from their links, which works from any table page.
+    // A page is only opened if the click fallback is needed (it needs that page on screen).
+    const pending = plan.weeks.flatMap((w) => w.pending);
+    let shownPageIdx = currentPageIdx;
     let totalDownloaded = 0;
-    let totalUpToDate = 0;
-    let totalNotYetAvailable = 0;
-    let globalWeekOffset = 0;
 
-    for (let sectionIdx = 0; sectionIdx < sectionPlan.length; sectionIdx += 1) {
-      const sectionEntry = sectionPlan[sectionIdx];
-      const sectionOrdinal = sectionIdx + 1;
-      if (sectionEntry.source !== 'single') {
-        await selectSection(page, selectors, sectionEntry);
+    const showPage = async (pageIdx) => {
+      const entry = sectionPlan[pageIdx];
+      if (entry.source !== 'single' && shownPageIdx !== pageIdx) {
+        await selectSection(page, selectors, entry);
+        shownPageIdx = pageIdx;
       }
+    };
 
-      console.log(`ℹ️ Checking section${sectionOrdinal}`);
-      emit('section-started', { sectionOrdinal });
+    for (const lecture of pending) {
+      const week = resolveWeek(lecture);
+      const folder = weekFolderName(week);
+      console.log(`ℹ️ Downloading [${folder}] ${lecture.title}`);
+      emit('lecture-started', { week, lectureTitle: lecture.title });
 
-      let lectures = await getLecturesInCurrentSection(page, selectors);
-      if (!lectures.length) {
-        await page.waitForTimeout(2500);
-        lectures = await getLecturesInCurrentSection(page, selectors);
-      }
+      try {
+        let downloadedPath = null;
+        if (lecture.isDirectDownload) {
+          try {
+            downloadedPath = await downloadDirectFile(page, lecture.href, subjectDownloadDir);
+          } catch (directErr) {
+            const directMsg = String(directErr?.message || directErr || 'Unknown direct download error');
+            if (/\b500\b|server error/i.test(directMsg)) {
+              throw new Error(`Server error during direct download: ${directMsg}`);
+            }
 
-      if (!lectures.length) {
-        console.log(`ℹ️ No lectures visible in section${sectionOrdinal}`);
-        emit('section-empty', { sectionOrdinal });
-        continue;
-      }
-
-      const byWeek = groupLecturesByLocalWeek(lectures);
-      if (!byWeek.length) {
-        console.log(`ℹ️ No week groups found in section${sectionOrdinal}`);
-        emit('section-no-weeks', { sectionOrdinal });
-        continue;
-      }
-
-      console.log(`ℹ️ Weeks found in section${sectionOrdinal}: ${byWeek.length}`);
-      emit('weeks-detected', { sectionOrdinal, weeks: byWeek.length });
-
-      let sectionMaxWeek = globalWeekOffset;
-      for (let weekIdx = 0; weekIdx < byWeek.length; weekIdx += 1) {
-        const [localWeek, weekLectures] = byWeek[weekIdx];
-        const globalWeek = Number.isInteger(localWeek) && localWeek > 0
-          ? localWeek
-          : (globalWeekOffset + weekIdx + 1);
-        sectionMaxWeek = Math.max(sectionMaxWeek, globalWeek);
-
-        const dedupedWeekLectures = dedupeLecturesByIdentity(weekLectures);
-
-        const pendingLectures = [];
-        let weekUpToDate = 0;
-        let weekNotYetAvailable = 0;
-
-        for (const lecture of dedupedWeekLectures) {
-          const lectureDate = lecture.publishedAt ? new Date(lecture.publishedAt) : null;
-          const dateEligible = !lectureDate || (lectureDate <= today);
-          if (!dateEligible) {
-            weekNotYetAvailable += 1;
-            continue;
+            await showPage(lecture.pageIdx);
+            downloadedPath = await saveDownload(page, subjectDownloadDir, {
+              click: () => clickLectureByIndex(page, selectors, lecture.index),
+            });
           }
+        } else {
+          await showPage(lecture.pageIdx);
+          const { lecturePage, openedInPopup } = await openLectureByIndex(page, selectors, lecture.index);
+          const downloadButton = await clickDownloadFromIframe(lecturePage, selectors);
+          downloadedPath = await saveDownload(lecturePage, subjectDownloadDir, downloadButton);
 
-          const stableLectureToken = buildStableLectureToken(sectionOrdinal, lecture);
-          const lectureKey = buildLectureKey(runtimeCourseIndex, sectionOrdinal, stableLectureToken);
-          if (downloadedSet.has(lectureKey)) {
-            weekUpToDate += 1;
-            continue;
+          if (openedInPopup) {
+            await lecturePage.close().catch(() => {});
           }
-
-          pendingLectures.push(lecture);
         }
 
-        totalUpToDate += weekUpToDate;
-        totalNotYetAvailable += weekNotYetAvailable;
-        summary.totalUpToDate = totalUpToDate;
-        summary.totalNotYetAvailable = totalNotYetAvailable;
+        const finalPath = placeInWeekFolder(downloadedPath, subjectDownloadDir, week);
 
-        emit('week-queued', {
-          sectionOrdinal,
-          week: globalWeek,
-          pendingCount: pendingLectures.length,
-          upToDateCount: weekUpToDate,
-          notYetAvailableCount: weekNotYetAvailable,
-        });
+        rememberKey(getLectureFileKey(lecture));
+        saveState(statePath, state);
 
-        if (!pendingLectures.length) {
-          if (weekUpToDate > 0 || weekNotYetAvailable > 0) {
-            console.log(`ℹ️ section${sectionOrdinal}/week-${globalWeek}: up-to-date=${weekUpToDate}, future=${weekNotYetAvailable}`);
-          } else {
-            console.log(`ℹ️ No new lectures in section${sectionOrdinal}/week-${globalWeek}`);
-          }
+        totalDownloaded += 1;
+        summary.totalDownloaded = totalDownloaded;
+
+        console.log(`✅ Saved to: ${finalPath}`);
+        emit('lecture-downloaded', { week, lectureTitle: lecture.title, finalPath, totalDownloaded });
+      } catch (lectureErr) {
+        const msg = String(lectureErr?.message || lectureErr || 'Unknown error');
+        if (/\b500\b|server error/i.test(msg)) {
+          appendErrorLog(subjectDownloadDir, lecture.title, msg);
+          console.log(`⚠️ Skipped due to server error: ${lecture.title}`);
+          emit('lecture-skipped', { week, lectureTitle: lecture.title, reason: msg });
           continue;
         }
 
-        console.log(`ℹ️ Missing lectures in section${sectionOrdinal}/week-${globalWeek}: ${pendingLectures.length}`);
-
-        for (const lecture of pendingLectures) {
-          console.log(`ℹ️ Downloading [section${sectionOrdinal}/week-${globalWeek}] ${lecture.title}`);
-          emit('lecture-started', {
-            sectionOrdinal,
-            week: globalWeek,
-            lectureTitle: lecture.title,
-          });
-
-          try {
-            let downloadedPath = null;
-            if (lecture.isDirectDownload) {
-              try {
-                downloadedPath = await downloadDirectFile(page, lecture.href, subjectDownloadDir);
-              } catch (directErr) {
-                const directMsg = String(directErr?.message || directErr || 'Unknown direct download error');
-                if (/\b500\b|server error/i.test(directMsg)) {
-                  throw new Error(`Server error during direct download: ${directMsg}`);
-                }
-
-                downloadedPath = await saveDownload(page, subjectDownloadDir, {
-                  click: () => clickLectureByIndex(page, selectors, lecture.index),
-                });
-              }
-            } else {
-              const { lecturePage, openedInPopup } = await openLectureByIndex(page, selectors, lecture.index);
-              const downloadButton = await clickDownloadFromIframe(lecturePage, selectors);
-              downloadedPath = await saveDownload(lecturePage, subjectDownloadDir, downloadButton);
-
-              if (openedInPopup) {
-                await lecturePage.close().catch(() => {});
-              }
-            }
-
-            const finalPath = moveToWeekFolder(
-              downloadedPath,
-              subjectDownloadDir,
-              config.SECTION_FOLDER_PREFIX,
-              sectionOrdinal,
-              globalWeek
-            );
-
-            const stableLectureToken = buildStableLectureToken(sectionOrdinal, lecture);
-            const lectureKey = buildLectureKey(runtimeCourseIndex, sectionOrdinal, stableLectureToken);
-
-            downloadedSet.add(lectureKey);
-            state.downloadedLectureKeys = Array.from(downloadedSet);
-            saveState(statePath, state);
-
-            totalDownloaded += 1;
-            summary.totalDownloaded = totalDownloaded;
-
-            console.log(`✅ Saved to: ${finalPath}`);
-            emit('lecture-downloaded', {
-              sectionOrdinal,
-              week: globalWeek,
-              lectureTitle: lecture.title,
-              finalPath,
-              totalDownloaded,
-            });
-          } catch (lectureErr) {
-            const msg = String(lectureErr?.message || lectureErr || 'Unknown error');
-            if (/\b500\b|server error/i.test(msg)) {
-              appendSectionErrorLog(
-                subjectDownloadDir,
-                config.SECTION_FOLDER_PREFIX,
-                sectionOrdinal,
-                lecture.title,
-                msg
-              );
-              console.log(`⚠️ Skipped due to server error: ${lecture.title}`);
-              emit('lecture-skipped', {
-                sectionOrdinal,
-                week: globalWeek,
-                lectureTitle: lecture.title,
-                reason: msg,
-              });
-              continue;
-            }
-
-            throw lectureErr;
-          }
-        }
+        throw lectureErr;
       }
-
-      globalWeekOffset = sectionMaxWeek;
     }
 
     if (!totalDownloaded) {
-      if (totalUpToDate > 0) {
-        console.log(`ℹ️ All eligible lectures are already up to date (${totalUpToDate}).`);
+      if (summary.totalUpToDate > 0) {
+        console.log(`ℹ️ All released lectures are already up to date (${summary.totalUpToDate}).`);
       } else {
-        console.log('ℹ️ No new lectures found up to current date.');
+        console.log('ℹ️ No new lectures found.');
       }
     } else {
-      console.log(`✅ Downloaded ${totalDownloaded} new lecture(s) up to current date.`);
+      console.log(`✅ Downloaded ${totalDownloaded} new lecture(s).`);
+    }
+    if (scheduled.length) {
+      console.log(`ℹ️ ${scheduled.length} lecture(s) are dated in the future and were not fetched (set INCLUDE_FUTURE_LECTURES=true to fetch them).`);
     }
 
     emit('run-finished', { ...summary });
@@ -562,20 +360,13 @@ export async function getCourseLectureStatus(options = {}) {
     ? parsedCourseIndex
     : config.COURSE_INDEX;
 
-  const statePath = path.isAbsolute(config.STATE_PATH)
-    ? config.STATE_PATH
-    : path.resolve(process.cwd(), config.STATE_PATH);
-
-  const state = loadState(statePath);
-  state.downloadedLectureKeys = state.downloadedLectureKeys.filter((key) => key.startsWith('v7|'));
-  const downloadedSet = new Set(state.downloadedLectureKeys);
+  const downloadDir = resolvePath(config.DOWNLOAD_PATH);
+  const statePath = resolvePath(config.STATE_PATH);
+  const { downloadedSet } = loadDownloadedSet(statePath);
 
   const browser = await chromium.launch({ headless });
   const context = await browser.newContext({ acceptDownloads: false });
   const page = await context.newPage();
-
-  const today = new Date();
-  today.setHours(23, 59, 59, 999);
 
   const result = {
     courseIndex: runtimeCourseIndex,
@@ -598,43 +389,23 @@ export async function getCourseLectureStatus(options = {}) {
     const sectionPlan = sections.length ? sections : [{ number: 1, source: 'single' }];
     result.sectionsFound = sectionPlan.length;
 
-    for (let sectionIdx = 0; sectionIdx < sectionPlan.length; sectionIdx += 1) {
-      const sectionEntry = sectionPlan[sectionIdx];
-      const sectionOrdinal = sectionIdx + 1;
-      if (sectionEntry.source !== 'single') {
-        await selectSection(page, selectors, sectionEntry);
-      }
+    const { lectures } = await collectLecturesFromAllPages(page, selectors, sectionPlan);
 
-      let lectures = await getLecturesInCurrentSection(page, selectors);
-      if (!lectures.length) {
-        await page.waitForTimeout(2500);
-        lectures = await getLecturesInCurrentSection(page, selectors);
-      }
+    // Same rules as a real run, but read-only: files already on disk count as "have".
+    const subjectDir = path.join(downloadDir, sanitizeFolderName(subjectName, `course-${runtimeCourseIndex + 1}`));
+    const onDisk = indexFilesById(subjectDir);
 
-      if (!lectures.length) {
-        continue;
-      }
+    const plan = planLectures(lectures, {
+      includeFuture: Boolean(config.INCLUDE_FUTURE_LECTURES),
+      isDownloaded: (fileKey) =>
+        downloadedSet.has(buildLectureKey(runtimeCourseIndex, fileKey))
+        || (fileKey.startsWith('id:') && onDisk.has(fileKey.slice(3))),
+    });
 
-      const dedupedLectures = dedupeLecturesByIdentity(lectures);
-      result.lecturesSeen += dedupedLectures.length;
-
-      for (const lecture of dedupedLectures) {
-        const lectureDate = lecture.publishedAt ? new Date(lecture.publishedAt) : null;
-        const dateEligible = !lectureDate || (lectureDate <= today);
-        if (!dateEligible) {
-          result.notYetAvailableCount += 1;
-          continue;
-        }
-
-        const stableLectureToken = buildStableLectureToken(sectionOrdinal, lecture);
-        const lectureKey = buildLectureKey(runtimeCourseIndex, sectionOrdinal, stableLectureToken);
-        if (downloadedSet.has(lectureKey)) {
-          result.upToDateCount += 1;
-        } else {
-          result.missingCount += 1;
-        }
-      }
-    }
+    result.lecturesSeen = plan.totals.total;
+    result.missingCount = plan.totals.pending;
+    result.upToDateCount = plan.totals.upToDate;
+    result.notYetAvailableCount = plan.totals.scheduled;
 
     return result;
   } finally {

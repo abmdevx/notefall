@@ -61,7 +61,13 @@ export function createEventHandler({ store, actions }) {
     },
     'sections-detected': (e) => {
       patchRun({ sections: e.count || 0 });
-      ui.log(`Found ${plural(e.count || 0, 'section')}`);
+      ui.log(`Lecture table has ${plural(e.count || 0, 'page')}`);
+    },
+    'lecture-moved': (e) => ui.log(`Filed ${e.lectureTitle} into week ${e.week}`),
+    'lectures-scheduled': (e) => {
+      const items = e.items || [];
+      ui.log(`${plural(items.length, 'lecture')} dated in the future, not fetched yet. Enable INCLUDE_FUTURE_LECTURES to fetch them.`, 'warn');
+      for (const item of items.slice(0, 8)) ui.log(`Week ${item.week} · ${item.title} · ${item.date}`, 'warn');
     },
     'week-queued': (e) => {
       if (Number.isInteger(e.upToDateCount) && e.upToDateCount > 0) {
@@ -84,9 +90,10 @@ export function createEventHandler({ store, actions }) {
     'run-finished': (e) => {
       const downloaded = e.totalDownloaded || 0;
       const upToDate = e.totalUpToDate || 0;
+      const moved = e.totalMoved || 0;
       const message = downloaded === 0 && upToDate > 0
-        ? `Already up to date (${plural(upToDate, 'lecture')})`
-        : `Saved ${plural(downloaded, 'file')}. ${upToDate} up to date.`;
+        ? `Already up to date (${plural(upToDate, 'lecture')})${moved ? `, ${plural(moved, 'file')} re-filed` : ''}`
+        : `Saved ${plural(downloaded, 'file')}. ${upToDate} up to date${moved ? `, ${moved} re-filed` : ''}.`;
       ui.setStatus(message, 'ready');
       ui.log(`Run finished. ${message}`, 'success');
       ui.toast(message, 'success');

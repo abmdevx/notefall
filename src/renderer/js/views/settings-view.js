@@ -30,7 +30,7 @@ export function SettingsView({ actions }) {
       h('img', { class: 'about__mark', src: './assets/logo.svg', alt: '' }),
       h('div', {},
         h('div', { class: 'about__name' }, 'Notefall'),
-        h('p', { class: 'about__text' }, 'Notefall signs in to your LMS, finds the lectures you are missing and files them into tidy section and week folders. Credentials stay in your local .env file.'),
+        h('p', { class: 'about__text' }, 'Notefall signs in to your LMS, finds the lectures you are missing and files them into tidy week folders. Credentials stay in your local .env file.'),
       ),
     ),
   );
@@ -47,6 +47,7 @@ export function SettingsView({ actions }) {
       Row('EMAIL', null, ok(env.values.EMAIL_SET)),
       Row('PASSWORD', null, ok(env.values.PASSWORD_SET)),
       Row('BASE_URL', null, h('span', { class: 'settings-row__value', title: env.values.BASE_URL }, env.values.BASE_URL || '(default)')),
+      Row('INCLUDE_FUTURE_LECTURES', 'Also fetch lectures dated in the future.', Badge({ text: env.values.INCLUDE_FUTURE_LECTURES ? 'On' : 'Off', tone: env.values.INCLUDE_FUTURE_LECTURES ? 'success' : 'neutral' })),
       Row('DOWNLOAD_PATH', null, h('span', { class: 'settings-row__value', title: env.values.DOWNLOAD_PATH }, env.values.DOWNLOAD_PATH)),
     );
   }

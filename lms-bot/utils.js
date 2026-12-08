@@ -153,6 +153,18 @@ function parseDateFromText(raw) {
     return null;
   }
 
+  const iso = text.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+  if (iso) {
+    const parsed = new Date(
+      Number.parseInt(iso[1], 10),
+      Number.parseInt(iso[2], 10) - 1,
+      Number.parseInt(iso[3], 10)
+    );
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+
   const dmy = text.match(/\b(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})\b/);
   if (dmy) {
     let year = Number.parseInt(dmy[3], 10);
@@ -161,18 +173,6 @@ function parseDateFromText(raw) {
     }
 
     const parsed = new Date(year, Number.parseInt(dmy[2], 10) - 1, Number.parseInt(dmy[1], 10));
-    if (!Number.isNaN(parsed.getTime())) {
-      return parsed;
-    }
-  }
-
-  const iso = text.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
-  if (iso) {
-    const parsed = new Date(
-      Number.parseInt(iso[1], 10),
-      Number.parseInt(iso[2], 10) - 1,
-      Number.parseInt(iso[3], 10)
-    );
     if (!Number.isNaN(parsed.getTime())) {
       return parsed;
     }
@@ -444,15 +444,50 @@ export async function getSectionNumbers(page, selectors) {
   return Array.from(uniqueByNumber.values()).sort((a, b) => a.number - b.number);
 }
 
+function sectionLabelPattern(sectionEntry) {
+  const n = Number.isInteger(sectionEntry?.number) ? sectionEntry.number : null;
+  return n == null ? null : new RegExp(`^\\s*(?:section|week)?\\s*${n}\\s*$`, 'i');
+}
+
+/**
+ * Finds the control for a table page by its LABEL ("2"), not by its position in the DOM.
+ * Positions shift whenever the table changes (page 1 has 25 rows, page 2 has fewer), so an
+ * index recorded on one page points at a different element once another page is showing.
+ */
+async function findSectionControl(page, selectors, sectionEntry) {
+  const label = sectionLabelPattern(sectionEntry);
+
+  if (label) {
+    const scopes = [
+      page.locator('.pagination, .dataTables_paginate, [class*="paginat"], [role="navigation"]').locator('a, button'),
+      page.locator(selectors.sectionItem),
+      page.locator('a, button'),
+    ];
+
+    for (const scope of scopes) {
+      const matches = scope.filter({ hasText: label });
+      const count = await matches.count().catch(() => 0);
+      for (let i = 0; i < count; i += 1) {
+        const candidate = matches.nth(i);
+        if (await candidate.isVisible().catch(() => false)) {
+          return candidate;
+        }
+      }
+    }
+  }
+
+  // Last resort: the old position-based lookup (only reliable if the page has not changed).
+  return sectionEntry.source === 'selector'
+    ? page.locator(selectors.sectionItem).nth(sectionEntry.index)
+    : page.locator('a, button').nth(sectionEntry.index);
+}
+
 export async function selectSection(page, selectors, sectionEntry) {
   if (!sectionEntry) {
     return;
   }
 
-  const sectionControls = page.locator(selectors.sectionItem);
-  const control = sectionEntry.source === 'selector'
-    ? sectionControls.nth(sectionEntry.index)
-    : page.locator('a, button').nth(sectionEntry.index);
+  const control = await findSectionControl(page, selectors, sectionEntry);
 
   await control.scrollIntoViewIfNeeded().catch(() => {});
   await control.click({ timeout: 5000 }).catch(async () => {
@@ -512,25 +547,34 @@ export async function getLecturesInCurrentSection(page, selectors) {
         return { weekNumber: null, rowText: '' };
       }
 
-      const extractWeekFromText = (value) => {
-        const m = String(value || '').match(/week\s*no\s*:?\s*(\d{1,2})/i);
-        return m ? Number.parseInt(m[1], 10) : null;
+      // The week is the nearest "Week No :N" header row above this lecture,
+      // looking back through the whole table (not just a few siblings).
+      const STRICT = /^\s*week\s*(?:no\.?)?\s*:?\s*(\d{1,2})\s*$/i;
+      const LOOSE = /week\s*no\s*:?\s*(\d{1,2})/i;
+      const table = row.closest('table');
+      const rows = table ? Array.from(table.querySelectorAll('tr')) : [];
+      const position = rows.indexOf(row);
+
+      const findWeek = (matcher, headersOnly) => {
+        for (let i = position - 1; i >= 0; i -= 1) {
+          const candidate = rows[i];
+          if (headersOnly && candidate.querySelector('a[href]')) {
+            continue;
+          }
+
+          const text = (candidate.textContent || '').replace(/\s+/g, ' ').trim();
+          const m = text.match(matcher);
+          if (m) {
+            const w = Number.parseInt(m[1], 10);
+            if (w > 0 && w <= 60) {
+              return w;
+            }
+          }
+        }
+        return null;
       };
 
-      let weekNumber = null;
-      let cursor = row;
-      for (let hops = 0; hops < 25 && cursor; hops += 1) {
-        cursor = cursor.previousElementSibling;
-        if (!cursor) {
-          break;
-        }
-
-        const w = extractWeekFromText(cursor.textContent || '');
-        if (w && w > 0 && w <= 60) {
-          weekNumber = w;
-          break;
-        }
-      }
+      const weekNumber = findWeek(STRICT, false) ?? findWeek(LOOSE, true);
 
       return {
         weekNumber,
